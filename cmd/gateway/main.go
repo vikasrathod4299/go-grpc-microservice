@@ -74,6 +74,8 @@ func main() {
 		// auth/user
 
 		r.Route("/auth", func(r chi.Router) {
+			r.Use(customMiddleware.JWTMiddleware(cfg.JWTSecret))
+			r.Get("/{userID}", authRestHandler.GetUser)
 			r.Post("/register", authRestHandler.Register)
 			r.Post("/login", authRestHandler.Login)
 		})
