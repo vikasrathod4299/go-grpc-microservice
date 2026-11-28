@@ -1,13 +1,13 @@
-FROM golang:1.26.1-apline AS builder
+FROM golang:1.26.1-alpine AS builder
 
 WORKDIR /src
 
-copy go.mod go.sum ./
+COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOSE=linux go build \
+RUN CGO_ENABLED=0 GOOS=linux go build \
   -trimpath \
   -ldflags="-s -w" \
   -o /out/gateway \

@@ -36,7 +36,7 @@ func main() {
 
 	database, err := pgxpool.New(databaseCtx, cfg.PostgresDSN)
 	if err != nil {
-		log.Fatal("create Auth Postgres pool: %v", err)
+		log.Fatalf("create Auth Postgres pool: %v", err)
 	}
 	defer database.Close()
 
@@ -50,13 +50,13 @@ func main() {
 	repo := authRepo.New(database)
 	service, err := service.NewAuthService(repo, cfg.JWTSecret)
 	if err != nil {
-		log.Fatal("create Auth service: %v", err)
+		log.Fatalf("create Auth service: %v", err)
 	}
 	handler := handler.NewAuthGrpcService(service)
 
 	listner, err := net.Listen("tcp", authAddr)
 	if err != nil {
-		log.Fatal("listen on %s: %v", authAddr, err)
+		log.Fatalf("listen on %s: %v", authAddr, err)
 	}
 	defer listner.Close()
 

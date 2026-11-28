@@ -1,44 +1,11 @@
 package handler
 
-/*
-================================================================================
-FILE: internal/gateway/handler/rest.go
-================================================================================
-
-PURPOSE:
-Implements REST HTTP handlers for client requests coming through the API Gateway.
-Translates HTTP JSON requests into gRPC calls to backend services.
-
-LEARNING GO CONCEPTS:
-- Writing net/http or Chi handler functions: `func(w http.ResponseWriter, r *http.Request)`.
-- Decoding JSON request bodies (`json.NewDecoder(r.Body).Decode(...)`).
-- Encoding JSON response bodies (`json.NewEncoder(w).Encode(...)`).
-- Error handling and HTTP status codes.
-
-WHAT YOU NEED TO IMPLEMENT HERE:
-1. `RequestRide(w http.ResponseWriter, r *http.Request)`
-   - Decode pickup/dropoff coordinates from request body.
-   - Extract Rider ID from JWT context (set by auth middleware).
-   - Call Dispatch gRPC client `RequestTrip(...)`.
-   - Return 201 Created with Trip JSON payload.
-
-2. `GetRideStatus(w http.ResponseWriter, r *http.Request)`
-   - Extract trip_id from URL path params.
-   - Call Dispatch gRPC client `GetTrip(...)`.
-   - Return 200 OK with Trip JSON.
-
-3. `RegisterDriver(w http.ResponseWriter, r *http.Request)`
-   - Forward driver registration to Driver State REST Service.
-
-4. `UpdateDriverStatus(w http.ResponseWriter, r *http.Request)`
-   - Forward status change (ONLINE/OFFLINE) to Driver State REST Service.
-================================================================================
-*/
-
 import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/vikasrathod4299/microservice/internal/gateway/middleware"
+	"github.com/vikasrathod4299/microservice/pkg/auth"
 	"github.com/vikasrathod4299/microservice/proto/dispatch"
 	"github.com/vikasrathod4299/microservice/proto/driver"
 )
@@ -67,25 +34,28 @@ func (h *GatewayRESTHandler) RequestRide(w http.ResponseWriter, r *http.Request)
 	var req CreateRideReq
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `"{"error": invalid request body}`, http.StatusBadRequest)
+		writeAuthError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	rider_id, ok := r.Context().Value("user_id").(string)
+	claims, ok := r.Context().Value(middleware.UserContextKey).(*auth.Claims)
 
-	if ok || rider_id == "" {
-		rider_id = "demo_id_123"
+	if !ok || claims == nil || claims.UserID == "" {
+		writeAuthError(w, http.StatusUnauthorized, "unauthorized")
+		return
 	}
+	riderId := claims.UserID
 
 	resp, err := h.dispatchClient.RequestTrip(r.Context(), &dispatch.TripRequest{
-		RiderId:    rider_id,
+		RiderId:    riderId,
 		PickupLat:  req.PickupLat,
 		PickupLng:  req.PickupLng,
 		DropoffLat: req.DropoffLat,
 		DropoffLng: req.DropoffLng,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		writeAuthGRPCError(w, err)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

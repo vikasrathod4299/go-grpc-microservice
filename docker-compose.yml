@@ -5,9 +5,28 @@ services:
       dockerfile: ./deployments/auth/Dockerfile
     environment:
       POSTGRES_DSN: postgres://auth_user:auth_secret@postgres:5432/authdb?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       postgres:
         condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: ./deployments/gateway/Dockerfile
+    container_name: uber_gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_SERVICE_URL: auth:50053
+      DISPATCH_SERVICE_URL: dispatch:50052
+      LOCATION_SERVICE_URL: location:50051
+    ports:
+      - "8080:8080"
+    depends_on:
+      auth:
+        condition: service_started
+      dispatch:
+        condition: service_started
 
   dispatch:
     build:

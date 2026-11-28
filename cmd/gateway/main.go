@@ -29,9 +29,13 @@ func main() {
 	cfg := config.LoadConfig()
 	log.Printf("⚙️ Loaded configuration (Port: %s, LocationURL: %s)", cfg.Port, cfg.LocationServiceURL)
 
+	if len([]byte(cfg.JWTSecret)) < 32 {
+		log.Fatal("JWTSecret must contain at least 32 bytes")
+	}
+
 	dispatchConn, err := grpc.NewClient(cfg.DispatchServiceURL, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatalf("Failed to dial dispatch service", cfg.DispatchServiceURL, err)
+		log.Fatalf("dial dispatch service %s: %v", cfg.DispatchServiceURL, err)
 	}
 	defer dispatchConn.Close()
 
@@ -39,7 +43,7 @@ func main() {
 
 	driverConn, err := grpc.NewClient(cfg.DispatchServiceURL, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatalf("Failed to dial driver service", cfg.DispatchServiceURL, err)
+		log.Fatalf("dial driver service %s: %v", cfg.DispatchServiceURL, err)
 	}
 	defer driverConn.Close()
 
@@ -47,7 +51,7 @@ func main() {
 
 	authConn, err := grpc.NewClient(cfg.AuthServiceURL, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatalf("failed to dial auth service", cfg.AuthServiceURL, err)
+		log.Fatalf("dial auth service %s: %v", cfg.AuthServiceURL, err)
 	}
 	defer authConn.Close()
 
@@ -71,17 +75,15 @@ func main() {
 	})
 
 	r.Route("/api", func(r chi.Router) {
-		// auth/user
-
-		r.Route("/auth", func(r chi.Router) {
+		// Public routes
+		r.Post("/auth/register", authRestHandler.Register)
+		r.Post("/auth/login", authRestHandler.Login)
+		r.Group(func(r chi.Router) {
 			r.Use(customMiddleware.JWTMiddleware(cfg.JWTSecret))
-			r.Get("/{userID}", authRestHandler.GetUser)
-			r.Post("/register", authRestHandler.Register)
-			r.Post("/login", authRestHandler.Login)
+
+			r.Get("/auth/{userID}", authRestHandler.GetUser)
+			r.Post("/ride", restHandler.RequestRide)
 		})
-		// dispatch
-		r.Get("/ride", restHandler.RequestRide)
-		r.Post("/ride", restHandler.RequestRide)
 	})
 
 	server := &http.Server{
