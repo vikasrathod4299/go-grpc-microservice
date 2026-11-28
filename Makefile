@@ -40,7 +40,8 @@ migrate: migrate-auth migrate-dispatch
 migrate-auth:
 	goose -dir internal/auth/repository/migrations postgres "$(AUTH_POSTGRES_DSN)" up
 
-migrate-dispatch: goose -dir internal/dispatch/repository/migrations postgres "$(DISPATCH_POSTGRES_DSN)" up
+migrate-dispatch:
+	goose -dir internal/dispatch/repository/migrations postgres "$(DISPATCH_POSTGRES_DSN)" up
 
 gateway:
 	go run ./cmd/gateway
